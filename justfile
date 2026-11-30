@@ -130,8 +130,6 @@ build-ehrql image_name="ehrql-dev" *args="":
       -f docker/Dockerfile \
       --build-arg BUILD_DATE="$BUILD_DATE" \
       --build-arg GITREF="$GITREF" \
-      --build-arg UBUNTU_VERSION="$UBUNTU_VERSION" \
-      --build-arg UV_VERSION="$UV_VERSION" \
       --tag {{ image_name }} {{ args }}
     [[ -v CI ]] && echo "::endgroup::" || echo ""
 
