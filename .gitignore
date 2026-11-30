@@ -112,3 +112,6 @@ site/
 
 # tutorial examples metadata (generated when running tutorial actions in docker)
 docs/ehrql-tutorial-examples/metadata/
+
+# imported renovate just recipes (fetched from https://github.com/bennettoxford/renovate-config)
+justfile.renovate
