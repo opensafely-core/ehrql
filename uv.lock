@@ -722,7 +722,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "docker", specifier = "<=7.2.0" },
-    { name = "hypothesis", specifier = ">=6.170.5" },
+    { name = "hypothesis", specifier = "<=6.170.15" },
     { name = "mkdocs", specifier = "<=1.6.1" },
     { name = "mkdocs-material", specifier = "<=9.8.1" },
     { name = "openpyxl", specifier = "<=3.1.5,>=3.1.5" },
