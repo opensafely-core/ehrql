@@ -5,6 +5,7 @@ from unittest import mock
 import pytest
 
 from ehrql import Dataset
+from ehrql.binary_types import BinaryId128
 from ehrql.dummy_data.generator import DummyDataGenerator, DummyPatientGenerator
 from ehrql.dummy_data.query_info import ColumnInfo, TableInfo
 from ehrql.query_language import table_from_rows
@@ -264,6 +265,13 @@ def test_get_random_str_with_regex(dummy_patient_generator):
     values = [dummy_patient_generator.get_random_value(column_info) for _ in range(10)]
     assert len(set(values)) > 1, "strings are all identical"
     assert all(re.match(r"AB[X-Z]{5}", value) for value in values)
+
+
+def test_get_random_binary_id(dummy_patient_generator):
+    column_info = ColumnInfo(name="test", type=BinaryId128)
+    values = [dummy_patient_generator.get_random_value(column_info) for _ in range(10)]
+    assert len(set(values)) > 1, "bytes are all identical"
+    assert all(len(value) == BinaryId128.length for value in values)
 
 
 def test_rows_for_patients_with_first_of_month_constraint(dummy_patient_generator):
