@@ -357,9 +357,39 @@ def test_get_measure_results_with_timeout(patched_time, in_memory_engine):
     patient_data, _, event_data = generate_data(intervals)
     in_memory_engine.populate({patients: patient_data, events: event_data})
 
-    patched_time.time.side_effect = [0.0, 1000.0, 1000000.0]
+    # time.time() is called when the timer starts, and to record the start and end of each of 12 iterations
+    patched_time.time.side_effect = [
+        0.0,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        1000000.0,
+    ]
     results = get_measure_results(in_memory_engine.query_engine(), measures)
-    with pytest.raises(MeasuresTimeout, match="time limit"):
+    with pytest.raises(
+        MeasuresTimeout,
+        match="time limit.+12 / 60 iterations run.+max 999988.0s.+min 0.5s.+mean 83332.8s",
+    ):
         results = list(results)
 
 

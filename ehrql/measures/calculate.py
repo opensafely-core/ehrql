@@ -32,6 +32,7 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
     for measure_group in grouped.values():
         calculator = MeasureCalculator(measure_group)
         for interval in calculator.intervals:
+            measure_timer.start_iteration()
             results = calculator.get_results_for_interval(query_engine, interval)
             for measure, numerator, denominator, group_dict in results:
                 # Given the way results are constructed we should never get a zero-valued or
@@ -54,8 +55,7 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
                     # particular measure doesn't use that group
                     *(group_dict.get(name) for name in all_group_by_columns),
                 )
-
-            measure_timer.check_timeout()
+            measure_timer.end_iteration()
 
 
 def get_measure_queries(query_engine, measures):
@@ -127,7 +127,7 @@ class MeasureTimer:
     def __init__(self, timeout, num_iterations):
         self.timeout = timeout
         self.num_iterations = num_iterations
-        self.counter = 0
+        self.iteration_times = []
 
     @classmethod
     def from_grouped(cls, timeout, grouped):
@@ -139,14 +139,27 @@ class MeasureTimer:
     def start(self):
         self.start_time = time.time()
 
-    def check_timeout(self):
-        self.counter += 1
-        if self.counter >= 12:
-            self.elapsed_time = time.time() - self.start_time
-            projected_time = self.elapsed_time / self.counter * self.num_iterations
+    def start_iteration(self):
+        self.current_iteration_start_time = time.time()
+
+    def end_iteration(self):
+        now = time.time()
+        iteration_time = now - self.current_iteration_start_time
+        self.iteration_times.append(iteration_time)
+        self.check_timeout(now)
+
+    def check_timeout(self, now):
+        interation_count = len(self.iteration_times)
+        if interation_count >= 12:
+            self.elapsed_time = now - self.start_time
+            projected_time = self.elapsed_time / interation_count * self.num_iterations
             if projected_time > self.timeout:
                 raise MeasuresTimeout(
-                    f"Generating measures exceeded {self.timeout}s time limit."
+                    f"Generating measures exceeded {self.timeout}s time limit. "
+                    f"{interation_count} / {self.num_iterations} iterations run; "
+                    f"max {max(self.iteration_times)}s; "
+                    f"min {min(self.iteration_times)}s; "
+                    f"mean {sum(self.iteration_times) / interation_count:.1f}s"
                 )
 
 
