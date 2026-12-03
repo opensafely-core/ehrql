@@ -5,6 +5,7 @@ import hypothesis as hyp
 import hypothesis.strategies as st
 from hypothesis.control import current_build_context
 
+from ehrql.binary_types import BaseBinary
 from ehrql.query_model.nodes import (
     AggregateByPatient,
     Case,
@@ -137,7 +138,16 @@ def dataset(patient_tables, event_tables, schema, value_strategies):
     #     composed a many-rows-per-patient series; so there are series strategy functions that,
     #     always or sometimes, ignore the frame argument.
 
-    COMPARABLE_TYPES = [t for t in value_strategies if t is not bool]
+    # Binary types are not comparable at the moment
+    COMPARABLE_TYPES = [
+        t for t in value_strategies if not issubclass(t, (bool, BaseBinary))
+    ]
+    # Wrapped types like BinaryId128 are generated as their primitive type
+    # (see value_strategies); wrap the drawn values in the actual column type
+    query_value_strategies = {
+        t: s.map(t) if hasattr(t, "_primitive_type") else s
+        for t, s in value_strategies.items()
+    }
 
     @st.composite
     def series(draw, type_, frame):
@@ -213,7 +223,7 @@ def dataset(patient_tables, event_tables, schema, value_strategies):
         return draw(series_strategy(type_, frame))
 
     def value(type_, _frame):
-        return st.builds(Value, value_strategies[type_])
+        return st.builds(Value, query_value_strategies[type_])
 
     def select_column(type_, frame):
         column_names = [n for n, t in schema.column_types if t == type_]
@@ -321,7 +331,7 @@ def dataset(patient_tables, event_tables, schema, value_strategies):
         if not draw(st.booleans()):
             rhs = Value(
                 frozenset(
-                    draw(st.sets(value_strategies[type_], min_size=0, max_size=5))
+                    draw(st.sets(query_value_strategies[type_], min_size=0, max_size=5))
                 )
             )
         else:
