@@ -55,7 +55,7 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
                     *(group_dict.get(name) for name in all_group_by_columns),
                 )
 
-            measure_timer.check_timeout(interval)
+            measure_timer.check_timeout()
 
 
 def get_measure_queries(query_engine, measures):
@@ -127,7 +127,6 @@ class MeasureTimer:
     def __init__(self, timeout, num_iterations):
         self.timeout = timeout
         self.num_iterations = num_iterations
-        self.previous_interval = None
         self.counter = 0
 
     @classmethod
@@ -140,17 +139,15 @@ class MeasureTimer:
     def start(self):
         self.start_time = time.time()
 
-    def check_timeout(self, interval):
-        if interval != self.previous_interval:
-            self.counter += 1
-            self.previous_interval = interval
-            if self.counter >= 12:
-                self.elapsed_time = time.time() - self.start_time
-                projected_time = self.elapsed_time / self.counter * self.num_iterations
-                if projected_time > self.timeout:
-                    raise MeasuresTimeout(
-                        f"Generating measures exceeded {self.timeout}s time limit."
-                    )
+    def check_timeout(self):
+        self.counter += 1
+        if self.counter >= 12:
+            self.elapsed_time = time.time() - self.start_time
+            projected_time = self.elapsed_time / self.counter * self.num_iterations
+            if projected_time > self.timeout:
+                raise MeasuresTimeout(
+                    f"Generating measures exceeded {self.timeout}s time limit."
+                )
 
 
 @dataclass
