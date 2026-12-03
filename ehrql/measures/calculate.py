@@ -144,6 +144,10 @@ class MeasureTimer:
         timer.start()
         return timer
 
+    @property
+    def completed_iterations(self):
+        return len(self.iteration_times)
+
     def start(self):
         self.start_time = time.time()
 
@@ -170,21 +174,37 @@ class MeasureTimer:
             self.current_iteration_description,
             iteration_time,
         )
-        self.check_timeout(now)
 
-    def check_timeout(self, now):
-        interation_count = len(self.iteration_times)
-        if interation_count >= 12:
-            self.elapsed_time = now - self.start_time
-            projected_time = self.elapsed_time / interation_count * self.num_iterations
-            if projected_time > self.timeout:
-                raise MeasuresTimeout(
-                    f"Generating measures exceeded {self.timeout}s time limit. "
-                    f"{interation_count} / {self.num_iterations} iterations run; "
-                    f"max {max(self.iteration_times)}s; "
-                    f"min {min(self.iteration_times)}s; "
-                    f"mean {sum(self.iteration_times) / interation_count:.1f}s"
-                )
+        # No need to check timeout if we're done
+        if self.completed_iterations == self.num_iterations:
+            return
+
+        elapsed_time = now - self.start_time
+        projected_time = (
+            elapsed_time / self.completed_iterations
+        ) * self.num_iterations
+        projected_completion_at = datetime.datetime.fromtimestamp(
+            self.start_time + projected_time, tz=datetime.UTC
+        )
+        # This will be the last log before the next iteration, so add linebreaks to
+        # help make the log files more readable
+        logger.info(
+            "Projected completion: %s\n\n",
+            projected_completion_at.isoformat(timespec="seconds"),
+        )
+
+        self.check_timeout(projected_time)
+
+    def check_timeout(self, projected_time):
+        completed_iterations = self.completed_iterations
+        if completed_iterations >= 12 and projected_time > self.timeout:
+            raise MeasuresTimeout(
+                f"Generating measures exceeded {self.timeout}s time limit. "
+                f"{completed_iterations} / {self.num_iterations} iterations run; "
+                f"max {max(self.iteration_times)}s; "
+                f"min {min(self.iteration_times)}s; "
+                f"mean {sum(self.iteration_times) / completed_iterations:.1f}s"
+            )
 
 
 @dataclass
