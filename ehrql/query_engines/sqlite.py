@@ -169,10 +169,13 @@ class SQLiteQueryEngine(BaseSQLQueryEngine):
             grouping_id = get_grouping_level_as_int(
                 all_group_by_cols.values(), group_by_cols
             )
+            # Aggregating over an empty population still returns a single row of NULL sums
+            # if there's no GROUP BY.
+            # Exclude those so if the population is empty, we never return any rows.
             measure_queries.append(
-                sqlalchemy.select(*sum_overs, *group_select_cols, grouping_id).group_by(
-                    *group_by_cols
-                )
+                sqlalchemy.select(*sum_overs, *group_select_cols, grouping_id)
+                .group_by(*group_by_cols)
+                .having(sqlalchemy.func.count() > 0)
             )
 
         return [sqlalchemy.union_all(*measure_queries)]

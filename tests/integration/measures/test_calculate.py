@@ -335,6 +335,90 @@ def test_get_measure_results_with_empty_numerators_and_denominators(engine):
     assert len(results) == len(expected)
 
 
+@pytest.mark.parametrize("with_grouped_measure", [False, True])
+def test_get_measure_results_with_empty_denominator_and_no_group_by(
+    engine, with_grouped_measure
+):
+    # Regression test: for the assertion in get_measures_results() that a
+    # denominator will never be null or 0. We expect that there will be no results
+    # returned in this case.
+    # In SQL, aggregating over an empty table without a GROUP BY still returns a single
+    # row (with NULL sums)
+    # MSSQL and Trino use grouping sets when there are groups, so we also test the
+    # case where there's a grouped measure and at least one interval with no patients
+    # in the denominator.
+    #
+    # Pre-fix, the engines pass/fail this test on the `assert denominator` in the
+    # following ways:
+    # ┌───────────┬────────────────┬───────────────────────────────┐
+    # │  Engine   │ Ungrouped only │ Mixed (grouping sets with ()) │
+    # ├───────────┼────────────────┼───────────────────────────────┤
+    # │ in-memory │ pass           │ pass                          │
+    # ├───────────┼────────────────┼───────────────────────────────┤
+    # │ SQLite    │ fail           │ fail                          │
+    # ├───────────┼────────────────┼───────────────────────────────┤
+    # │ MSSQL     │ fail           │ pass                          │
+    # ├───────────┼────────────────┼───────────────────────────────┤
+    # │ Trino     │ fail           │ fail                          │
+    # └───────────┴────────────────┴───────────────────────────────┘
+    #
+    # All SQL engines fail with an ungrouped query with null denominator.
+    # With a grouping set with null denominator, Trino returns the total row from the empty
+    # set; MSSQL returns no rows at all (as we asserted, and so passes).
+
+    events_in_interval = events.where(events.date.is_during(INTERVAL))
+    had_event = events_in_interval.exists_for_patient()
+    had_x_event = events_in_interval.where(events.code == "x").exists_for_patient()
+
+    measures = Measures()
+    # 2 years, but we will only set up data for the first year
+    intervals = years(2).starting_on("2020-01-01")
+    measures.define_measure(
+        "had_x",
+        numerator=had_x_event,
+        denominator=had_event,
+        intervals=intervals,
+    )
+    if with_grouped_measure:
+        # Sharing the denominator puts both measures in the same query, so the
+        # ungrouped measure becomes the empty grouping set alongside the grouped one
+        measures.define_measure(
+            "had_x_by_sex",
+            numerator=had_x_event,
+            denominator=had_event,
+            group_by={"sex": patients.sex},
+            intervals=intervals,
+        )
+
+    engine.populate(
+        {
+            patients: [
+                {"patient_id": 1, "sex": "male"},
+                {"patient_id": 2, "sex": "female"},
+            ],
+            events: [
+                {"patient_id": 1, "date": date(2020, 1, 1), "code": "x"},
+                {"patient_id": 2, "date": date(2020, 1, 1), "code": "y"},
+                # No events at all in 2021 to give an empty denominator
+            ],
+        }
+    )
+
+    expected = [
+        ("had_x", date(2020, 1, 1), date(2020, 12, 31), 0.5, 1, 2),
+        # No results at all for 2021 because nothing matches the denominator
+    ]
+    if with_grouped_measure:
+        expected = [(*row, None) for row in expected] + [
+            ("had_x_by_sex", date(2020, 1, 1), date(2020, 12, 31), 1.0, 1, 1, "male"),
+            ("had_x_by_sex", date(2020, 1, 1), date(2020, 12, 31), 0.0, 0, 1, "female"),
+        ]
+
+    results = list(get_measure_results(engine.query_engine(), measures))
+    assert set(results) == set(expected)
+    assert len(results) == len(expected)
+
+
 @mock.patch("ehrql.measures.calculate.time")
 def test_get_measure_results_with_timeout(patched_time, in_memory_engine):
     events_in_interval = events.where(events.date.is_during(INTERVAL))
