@@ -1,4 +1,5 @@
 import datetime
+import logging
 import operator
 import time
 from collections import defaultdict
@@ -20,6 +21,9 @@ from ehrql.utils.math_utils import get_grouping_level_as_int
 from ehrql.utils.sequence_utils import ordered_set
 
 
+logger = logging.getLogger(__name__)
+
+
 def get_measure_results(query_engine, measures, timeout=259200.0):
     # Group measures by denominator and intervals as we'll handle them together
     grouped = defaultdict(list)
@@ -29,10 +33,13 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
     all_group_by_columns = get_all_group_by_columns(measures).keys()
 
     measure_timer = MeasureTimer.from_grouped(timeout, grouped)
-    for measure_group in grouped.values():
+    for measure_group_id, measure_group in enumerate(grouped.values(), start=1):
         calculator = MeasureCalculator(measure_group)
-        for interval in calculator.intervals:
-            measure_timer.start_iteration()
+        num_intervals = len(calculator.intervals)
+        for interval_id, interval in enumerate(calculator.intervals, start=1):
+            measure_timer.start_iteration(
+                measure_group_id, interval_id, num_intervals, interval
+            )
             results = calculator.get_results_for_interval(query_engine, interval)
             for measure, numerator, denominator, group_dict in results:
                 # Given the way results are constructed we should never get a zero-valued or
@@ -124,28 +131,45 @@ def get_table_specs_for_measures(measures):
 
 
 class MeasureTimer:
-    def __init__(self, timeout, num_iterations):
+    def __init__(self, timeout, num_iterations, num_measure_groups):
         self.timeout = timeout
         self.num_iterations = num_iterations
+        self.num_measure_groups = num_measure_groups
         self.iteration_times = []
 
     @classmethod
     def from_grouped(cls, timeout, grouped):
         num_iterations = sum([len(intervals) for denominator, intervals in grouped])
-        timer = MeasureTimer(timeout, num_iterations)
+        timer = MeasureTimer(timeout, num_iterations, len(grouped))
         timer.start()
         return timer
 
     def start(self):
         self.start_time = time.time()
 
-    def start_iteration(self):
+    def start_iteration(self, measure_group_id, interval_id, num_intervals, interval):
         self.current_iteration_start_time = time.time()
+        # Each iteration calculates the measures in one group for one of its intervals
+        self.current_iteration_description = (
+            f"iteration {len(self.iteration_times) + 1} / {self.num_iterations}; "
+            f"group {measure_group_id} / {self.num_measure_groups}; "
+            f"interval {interval_id} / {num_intervals}; "
+            f"start {interval[0]}; end {interval[1]}"
+        )
+        logger.info(
+            "Starting %s",
+            self.current_iteration_description,
+        )
 
     def end_iteration(self):
         now = time.time()
         iteration_time = now - self.current_iteration_start_time
         self.iteration_times.append(iteration_time)
+        logger.info(
+            "Finished %s; total time %.1fs",
+            self.current_iteration_description,
+            iteration_time,
+        )
         self.check_timeout(now)
 
     def check_timeout(self, now):
