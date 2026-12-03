@@ -31,28 +31,30 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
     measure_timer = MeasureTimer.from_grouped(timeout, grouped)
     for measure_group in grouped.values():
         calculator = MeasureCalculator(measure_group)
-        results = calculator.get_results(query_engine)
-        for measure, interval, numerator, denominator, group_dict in results:
-            # Given the way results are constructed we should never get a zero-valued or
-            # NULL denominator: we should just get no results at all for that measure
-            # row
-            assert denominator, (
-                f"{denominator!r} denominator in {measure.name} at {interval}"
-            )
-            if numerator is None:
-                numerator = 0
-            ratio = numerator / denominator
-            yield (
-                measure.name,
-                interval[0],
-                interval[1],
-                ratio,
-                numerator,
-                denominator,
-                # Return a column for every group used across all measures, even if this
-                # particular measure doesn't use that group
-                *(group_dict.get(name) for name in all_group_by_columns),
-            )
+        for interval in calculator.intervals:
+            results = calculator.get_results_for_interval(query_engine, interval)
+            for measure, numerator, denominator, group_dict in results:
+                # Given the way results are constructed we should never get a zero-valued or
+                # NULL denominator: we should just get no results at all for that measure
+                # row
+                assert denominator, (
+                    f"{denominator!r} denominator in {measure.name} at {interval}"
+                )
+                if numerator is None:
+                    numerator = 0
+                ratio = numerator / denominator
+                yield (
+                    measure.name,
+                    interval[0],
+                    interval[1],
+                    ratio,
+                    numerator,
+                    denominator,
+                    # Return a column for every group used across all measures, even if this
+                    # particular measure doesn't use that group
+                    *(group_dict.get(name) for name in all_group_by_columns),
+                )
+
             measure_timer.check_timeout(interval)
 
 
@@ -196,14 +198,6 @@ class MeasureCalculator:
             measures=grouped_sum,
         )
 
-    def get_results(self, query_engine):
-        for interval in self.intervals:
-            results = self.get_results_for_interval(query_engine, interval)
-
-            for measure, numerator, denominator, *groups in results:
-                group_dict = dict(zip(self.all_groups, groups))
-                yield measure, interval, numerator, denominator, group_dict
-
     def get_results_for_interval(self, query_engine, interval):
         # Build the query for this interval by replacing the interval start/end
         # placeholders with actual dates
@@ -232,12 +226,9 @@ class MeasureCalculator:
                         continue
                     # Extract the numerator for this measure
                     numerator = row[fetcher.numerator_index]
-                    yield (
-                        fetcher.measure,
-                        numerator,
-                        denominator,
-                        *row[(len(row) - groups_count) :],
-                    )
+                    groups = row[(len(row) - groups_count) :]
+                    group_dict = dict(zip(self.all_groups, groups))
+                    yield (fetcher.measure, numerator, denominator, group_dict)
 
     def add_measure(self, measure):
         # Record denominator and intervals from first measure
