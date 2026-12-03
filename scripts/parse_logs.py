@@ -301,7 +301,7 @@ def format_for_otel_query(group):
 
     if group["query_complete"]:
         duration = get_one(group["query_complete"])["duration"]
-        cpu_attrs["elapsed_s"] = int(duration)
+        cpu_attrs[f"{prefix}.elapsed_s"] = int(duration)
 
     if group["io_stats"]:
         io_attrs = get_io_stats_attributes(prefix, get_one(group["io_stats"]))
