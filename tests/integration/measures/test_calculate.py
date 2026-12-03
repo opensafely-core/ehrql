@@ -428,11 +428,12 @@ def test_get_measure_results_timing_logs(patched_time, in_memory_engine, caplog)
     ]
     _results = list(get_measure_results(in_memory_engine.query_engine(), measures))
 
-    # 8 logs; start and completion of each iteration, and projected completion for the first 2 iterations
-    assert len(caplog.records) == 8
+    # 9 logs; initial log, start and completion of each iteration, and projected completion for the first 2 iterations
+    assert len(caplog.records) == 9
 
     all_log_messages = [rec.getMessage() for rec in caplog.records]
     assert all_log_messages == [
+        "Calculating measures: 1 measure group(s); 3 total iterations",
         "Starting iteration 1 / 3; group 1 / 1; interval 1 / 3; start 2000-01-01; end 2000-01-31",
         "Finished iteration 1 / 3; group 1 / 1; interval 1 / 3; start 2000-01-01; end 2000-01-31; total time 5.0s",
         "Projected completion: 2026-12-03T15:00:15+00:00\n\n",

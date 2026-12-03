@@ -33,6 +33,11 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
     all_group_by_columns = get_all_group_by_columns(measures).keys()
 
     measure_timer = MeasureTimer.from_grouped(timeout, grouped)
+    logger.info(
+        "Calculating measures: %i measure group(s); %i total iterations",
+        len(grouped),
+        measure_timer.num_iterations,
+    )
     for measure_group_id, measure_group in enumerate(grouped.values(), start=1):
         calculator = MeasureCalculator(measure_group)
         num_intervals = len(calculator.intervals)
