@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #################################################
 #
 # Images are structured as shown in this diagram:
@@ -30,7 +30,7 @@
 #
 # hadolint ignore=DL3007
 # Initial ehrQL layer with just system dependencies installed.
-FROM ghcr.io/opensafely-core/base-action:24.04 AS base-python
+FROM ghcr.io/opensafely-core/base-action:24.04@sha256:2a701576bfa40ed51e79607175260211b8222f2c2fc0a876c02f3c19a7f18f09 AS base-python
 
 # we are going to use an apt cache on the host, so disable the default debian
 # docker clean up that deletes that cache on every apt install
@@ -83,7 +83,7 @@ ENV UV_PROJECT_ENVIRONMENT="/opt/venv"
 # See: https://github.com/moby/buildkit/issues/2412 for more infor
 #
 #
-FROM ghcr.io/astral-sh/uv:0.13 AS uv-cli
+FROM ghcr.io/astral-sh/uv:0.13@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv-cli
 
 ##################################################
 #
