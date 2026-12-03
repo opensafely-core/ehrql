@@ -37,6 +37,7 @@ class ColumnInfo:
     type: type  # NOQA: A003
     constraints: tuple = ()
     query: Node | None = None
+    original_type: None | type = None
     _values_used: set = dataclasses.field(default_factory=set, hash=False)
 
     @classmethod
@@ -49,10 +50,13 @@ class ColumnInfo:
             type_,
             query=query,
             constraints=tuple(column.column_and_dummy_data_constraints),
+            original_type=column.type_,
         )
 
     def __post_init__(self):
         self._constraints_by_type = {type(c): c for c in self.constraints}
+        if self.original_type is None:
+            self.original_type = self.type
 
     def record_value(self, value):
         if hasattr(value, "_to_primitive_type"):
