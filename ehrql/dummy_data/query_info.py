@@ -2,6 +2,7 @@ import dataclasses
 from collections import defaultdict
 from functools import cached_property
 
+from ehrql.binary_types import BaseBinary
 from ehrql.query_model.introspection import all_unique_nodes, get_table_nodes
 from ehrql.query_model.nodes import (
     Column,
@@ -31,7 +32,7 @@ class ColumnInfo:
     @classmethod
     def from_column(cls, name, column):
         type_ = column.type_
-        if hasattr(type_, "_primitive_type"):
+        if hasattr(type_, "_primitive_type") and not issubclass(type_, BaseBinary):
             type_ = type_._primitive_type()
         return cls(name, type_, constraints=tuple(column.constraints))
 

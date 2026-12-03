@@ -4,6 +4,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from functools import cached_property, lru_cache
 
+from ehrql.binary_types import BaseBinary
 from ehrql.query_engines.in_memory import InMemoryQueryEngine
 from ehrql.query_engines.in_memory_database import InMemoryDatabase, Rows
 from ehrql.query_model.introspection import all_unique_nodes, get_table_nodes
@@ -42,7 +43,7 @@ class ColumnInfo:
     @classmethod
     def from_column(cls, name, column, query):
         type_ = column.type_
-        if hasattr(type_, "_primitive_type"):
+        if hasattr(type_, "_primitive_type") and not issubclass(type_, BaseBinary):
             type_ = type_._primitive_type()
         return cls(
             name,
