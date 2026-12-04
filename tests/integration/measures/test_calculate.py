@@ -357,10 +357,92 @@ def test_get_measure_results_with_timeout(patched_time, in_memory_engine):
     patient_data, _, event_data = generate_data(intervals)
     in_memory_engine.populate({patients: patient_data, events: event_data})
 
-    patched_time.time.side_effect = [0.0, 1000.0, 1000000.0]
+    # time.time() is called when the timer starts, and to record the start and end of each of 12 iterations
+    patched_time.time.side_effect = [
+        0.0,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        1000000.0,
+    ]
     results = get_measure_results(in_memory_engine.query_engine(), measures)
-    with pytest.raises(MeasuresTimeout, match="time limit"):
+    with pytest.raises(
+        MeasuresTimeout,
+        match="time limit.+12 / 60 iterations run.+max 999988.0s.+min 0.5s.+mean 83332.8s",
+    ):
         results = list(results)
+
+
+@mock.patch("ehrql.measures.calculate.time")
+def test_get_measure_results_timing_logs(patched_time, in_memory_engine, caplog):
+    caplog.set_level("INFO")
+    events_in_interval = events.where(events.date.is_during(INTERVAL))
+    event_count = events_in_interval.count_for_patient()
+    foo_event_count = events_in_interval.where(events.code == "foo").count_for_patient()
+
+    intervals = months(3).starting_on("2000-01-01")
+    measures = Measures()
+
+    measures.define_measure(
+        "foo_events",
+        numerator=foo_event_count,
+        denominator=event_count,
+        intervals=intervals,
+        group_by={
+            "sex": patients.sex,
+        },
+    )
+
+    patient_data, _, event_data = generate_data(intervals)
+    in_memory_engine.populate({patients: patient_data, events: event_data})
+
+    # time.time() is called when the timer starts, and to record the start and end of each of 3 iterations
+    patched_time.time.side_effect = [
+        1796310000.0,  # start (2026-12-03 15:00)
+        1796310000.0,
+        1796310005.0,  # iteration 1 takes 5s, projected total time 15s, projected end 15:00:15
+        1796310005.0,
+        1796310015.0,  # iteration 2 takes 10s, projected total time 22.5s, projected end 15:00:22
+        1796310015.0,
+        1796310020.0,  # iteration 3 takes 5s
+    ]
+    _results = list(get_measure_results(in_memory_engine.query_engine(), measures))
+
+    # 9 logs; initial log, start and completion of each iteration, and projected completion for the first 2 iterations
+    assert len(caplog.records) == 9
+
+    all_log_messages = [rec.getMessage() for rec in caplog.records]
+    assert all_log_messages == [
+        "Calculating measures: 1 measure group(s); 3 total iterations",
+        "Starting iteration 1 / 3; group 1 / 1; interval 1 / 3; start 2000-01-01; end 2000-01-31",
+        "Finished iteration 1 / 3; group 1 / 1; interval 1 / 3; start 2000-01-01; end 2000-01-31; total time 5.0s",
+        "Projected completion: 2026-12-03T15:00:15+00:00\n\n",
+        "Starting iteration 2 / 3; group 1 / 1; interval 2 / 3; start 2000-02-01; end 2000-02-29",
+        "Finished iteration 2 / 3; group 1 / 1; interval 2 / 3; start 2000-02-01; end 2000-02-29; total time 10.0s",
+        "Projected completion: 2026-12-03T15:00:22+00:00\n\n",
+        "Starting iteration 3 / 3; group 1 / 1; interval 3 / 3; start 2000-03-01; end 2000-03-31",
+        "Finished iteration 3 / 3; group 1 / 1; interval 3 / 3; start 2000-03-01; end 2000-03-31; total time 5.0s",
+    ]
 
 
 def test_get_measure_results_bigint(engine):
