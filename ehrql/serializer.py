@@ -1,3 +1,4 @@
+import base64
 import datetime
 import functools
 import importlib
@@ -115,6 +116,10 @@ class Marshaller:
     def marshal_primitive(self, obj):
         return obj
 
+    @marshal.register(bytes)
+    def marshal_bytes(self, obj):
+        return {type_name(obj): base64.b64encode(obj).decode("ascii")}
+
     @marshal.register(datetime.date)
     def marshal_date(self, obj):
         return {type_name(obj): obj.isoformat()}
@@ -166,6 +171,9 @@ class Marshaller:
     @marshal.register(BaseCode)
     # Ditto for `Value` objects
     @marshal.register(Value)
+    # Binary types nest an inner key from marshal_bytes:
+    # {"BinaryId128": {"bytes": "A123....w=="}}
+    @marshal.register(BaseBinary)
     def marshal_value(self, obj):
         return {type_name(obj): self.marshal(obj.value)}
 
@@ -330,6 +338,10 @@ class Unmarshaller:
     def unmarshal_for_date(self, type_, date_str):
         return type_.fromisoformat(date_str)
 
+    @unmarshal_for.register(bytes)
+    def unmarshal_for_bytes(self, type_, b64_encoded_str):
+        return base64.b64decode(b64_encoded_str, validate=True)
+
     @unmarshal_for.register(dict)
     def unmarshal_for_dict(self, type_, items):
         return type_(
@@ -381,6 +393,7 @@ class Unmarshaller:
 
     @unmarshal_for.register(Position)
     @unmarshal_for.register(BaseCode)
+    @unmarshal_for.register(BaseBinary)
     @unmarshal_for.register(Value)
     @unmarshal_for.register(DefinitionError)
     def unmarshal_for_value(self, type_, value):

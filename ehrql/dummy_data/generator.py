@@ -6,6 +6,7 @@ import string
 import time
 from datetime import date, timedelta
 
+from ehrql.binary_types import BaseBinary
 from ehrql.dummy_data.query_info import QueryInfo
 from ehrql.query_engines.in_memory import InMemoryQueryEngine
 from ehrql.query_engines.in_memory_database import InMemoryDatabase
@@ -271,6 +272,8 @@ class DummyPatientGenerator:
             return "".join(
                 self.rnd.choice(CHARS) for _ in range(self.rnd.randrange(16))
             )
+        elif issubclass(column_info.type, BaseBinary):
+            return self.rnd.randbytes(column_info.type.length)
         elif column_info.type is date:
             # Use an exponential distribution to preferentially generate recent events
             # (mean of one year ago). This works OK for the our immediate purposes but

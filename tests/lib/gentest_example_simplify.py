@@ -113,6 +113,7 @@ def fix_up_module(contents):
         "import datetime",
         "from tests.generative.variable_strategies import make_dataset",
         "from tests.generative.test_query_model import data_setup, schema",
+        "import ehrql.binary_types",
         f"from ehrql.query_model.nodes import ({', '.join(ehrql.query_model.nodes.__all__)})",
         # Make the `Function.*` operations available without the prefix (sometimes
         # Hypothesis renders them this way)

@@ -1,6 +1,7 @@
 import datetime
 
 from ehrql import Dataset, days, maximum_of
+from ehrql.binary_types import BinaryId128
 from ehrql.codes import CTV3Code
 from ehrql.dummy_data_nextgen.query_info import (
     ColumnInfo,
@@ -29,6 +30,7 @@ class patients(PatientFrame):
             )
         ],
     )
+    org_id = Series(BinaryId128)
 
 
 @table
@@ -42,6 +44,7 @@ def test_query_info_from_dataset():
     dataset.define_population(events.exists_for_patient())
     dataset.date_of_birth = patients.date_of_birth
     dataset.sex = patients.sex
+    dataset.org_id = patients.org_id
     dataset.has_event = events.where(
         events.code == CTV3Code("abc00")
     ).exists_for_patient()
@@ -77,6 +80,10 @@ def test_query_info_from_dataset():
                                 values=("male", "female", "intersex")
                             ),
                         ),
+                    ),
+                    "org_id": ColumnInfo(
+                        name="org_id",
+                        type=BinaryId128,
                     ),
                 },
             ),

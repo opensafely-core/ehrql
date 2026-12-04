@@ -13,6 +13,7 @@ from random import Random
 
 import numpy
 
+from ehrql.binary_types import BaseBinary
 from ehrql.dummy_data_nextgen.query_info import QueryInfo, filter_values
 from ehrql.exceptions import CannotGenerate
 from ehrql.query_engines.in_memory import InMemoryQueryEngine
@@ -482,8 +483,11 @@ class DummyPatientGenerator:
                 )
             )
 
+        expected_type = column_info.type
+        if hasattr(expected_type, "_primitive_type"):
+            expected_type = expected_type._primitive_type()
         for v in result:
-            assert v is None or isinstance(v, column_info.type)
+            assert v is None or isinstance(v, expected_type)
         return result
 
     def __is_exhaustive(self, column_info):
@@ -562,6 +566,12 @@ class DummyPatientGenerator:
                             )
                             for _ in range(self.population_size * 10)
                         ]
+                elif issubclass(column_info.type, BaseBinary):
+                    base_values = [
+                        self.rnd.randbytes(column_info.type.length)
+                        for _ in range(self.population_size * 10)
+                    ]
+                    exhaustive = False
                 else:
                     assert False
 

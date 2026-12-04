@@ -10,6 +10,7 @@ import pytest
 from hypothesis.vendor.pretty import _singleton_pprinters, pretty
 
 from ehrql import dummy_data, dummy_data_nextgen, serializer_registry
+from ehrql.binary_types import BinaryId128
 from ehrql.exceptions import CannotGenerate
 from ehrql.query_model.introspection import all_unique_nodes
 from ehrql.query_model.nodes import (
@@ -48,6 +49,8 @@ schema = TableSchema(
     f2=Column(float),
     s1=Column(str),
     s2=Column(str),
+    by1=Column(BinaryId128),
+    by2=Column(BinaryId128),
 )
 (
     patient_classes,
@@ -70,6 +73,9 @@ value_strategies = {
     ),
     float: st.floats(min_value=0.0, max_value=11.0, width=16, allow_infinity=False),
     str: st.text(alphabet=["a", "b", "c"], min_size=0, max_size=3),
+    # Using plain bytes here suits the data generation side, which inserts into the DB.
+    # We separately cast to BinaryId128 in the query generation
+    BinaryId128: st.binary(min_size=16, max_size=16),
 }
 
 dataset_strategy = variable_strategies.dataset(
@@ -333,10 +339,12 @@ def run_serializer_test(dataset):
 # cover
 
 
-def test_schema_contains_every_supported_type():
-    schema_types = {t for _, t in schema.column_types}
-    # The query language does not support bytes yet
-    assert schema_types == set(TYPE_MAP) - {bytes}
+def test_schema_contains_every_supported_primitive_type():
+    schema_types = {
+        t._primitive_type() if hasattr(t, "_primitive_type") else t
+        for _, t in schema.column_types
+    }
+    assert schema_types == set(TYPE_MAP)
 
 
 def test_strategy_defined_for_every_type_used_in_schema():
