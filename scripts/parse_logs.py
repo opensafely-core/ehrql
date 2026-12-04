@@ -28,6 +28,7 @@ def parse_logs(input_lines):
     log_records = (record for record in log_records if record["type"] != "unknown")
     log_groups = group_log_records(log_records)
     otel_records = format_groups_for_otel(log_groups)
+    otel_records = wrap_measures_iterations(otel_records)
     yield from otel_records
 
 
@@ -154,6 +155,51 @@ def parse_query_complete(match):
     }
 
 
+@register_parser(
+    r"^Starting iteration (?P<seq>\d+) / (?P<total>\d+); "
+    r"group (?P<group>\d+) / (?P<group_count>\d+); "
+    r"interval (?P<interval>\d+) / (?P<interval_count>\d+); "
+    r"start (?P<interval_start>[\d-]+); end (?P<interval_end>[\d-]+)"
+)
+def parse_iteration_start(match):
+    return {
+        "type": "iteration_start",
+        "iteration_seq": int(match["seq"]),
+        "iteration_total_count": int(match["total"]),
+        "measure_group": int(match["group"]),
+        "measure_group_count": int(match["group_count"]),
+        "interval": int(match["interval"]),
+        "interval_count": int(match["interval_count"]),
+        "interval_start": match["interval_start"],
+        "interval_end": match["interval_end"],
+    }
+
+
+# The rest of the iteration's details are taken from the start log
+@register_parser(r"^Finished iteration \d+ / \d+; .*total time (?P<duration>[\d\.]+)s")
+def parse_iteration_complete(match):
+    return {
+        "type": "iteration_complete",
+        "duration": float(match["duration"]),
+    }
+
+
+@register_parser(r"^Calculating measures: (?P<group_count>\d+) measure group\(s\);")
+def parse_measures_start(match):
+    return {
+        "type": "measures_start",
+        "measure_group_count": int(match["group_count"]),
+    }
+
+
+@register_parser(r"^Projected completion: (?P<projected_completion>\S+)")
+def parse_projected_completion(match):
+    return {
+        "type": "projected_completion",
+        "projected_completion": match["projected_completion"],
+    }
+
+
 @register_parser(r"^Traceback \(most recent call last\):")
 def parse_exception(match):
     name, args = get_exception_name_and_args(match.string)
@@ -224,7 +270,13 @@ def parse_log_line(timestamp, text):
 def group_log_records(records):
     group = defaultdict(list)
     for record in records:
-        if record["type"] in ("compile", "query_start", "fetch_start"):
+        if record["type"] in (
+            "compile",
+            "query_start",
+            "fetch_start",
+            "iteration_start",
+            "iteration_complete",
+        ):
             if group["type"]:
                 # Support peeking forward at the next record when handling a group
                 group["next_record"] = record
@@ -245,6 +297,10 @@ def format_groups_for_otel(log_groups):
             yield format_for_otel_query(group)
         elif group["type"] == "fetch_start":
             yield format_for_otel_fetch(group)
+        elif group["type"] == "iteration_start":
+            yield format_for_otel_iteration_start(group)
+        elif group["type"] == "iteration_complete":
+            yield format_for_otel_iteration_complete(group)
         else:
             assert False, f"Unhandled group type: {group['type']}"
 
@@ -264,15 +320,21 @@ def format_for_otel_compile(group):
     else:
         events = []
 
+    attrs = {
+        f"{prefix}.success": success,
+        f"{prefix}.filename": compile_attrs["filename"],
+        f"{prefix}.definition_type": compile_attrs["definition_type"],
+    }
+    # For measures, the number of measure groups is logged before the first query
+    if group["measures_start"]:
+        measures_start = get_one(group["measures_start"])
+        attrs[f"{prefix}.measure_group_count"] = measures_start["measure_group_count"]
+
     return {
         "name": "compile",
         "start": compile_attrs["timestamp"],
         "end": end_timestamp,
-        "attributes": {
-            f"{prefix}.success": success,
-            f"{prefix}.filename": compile_attrs["filename"],
-            f"{prefix}.definition_type": compile_attrs["definition_type"],
-        },
+        "attributes": attrs,
         "events": events,
     }
 
@@ -373,7 +435,12 @@ def format_for_otel_fetch(group):
     if group["fetch_complete"]:
         success = True
         end_timestamp = get_one(group["fetch_complete"])["timestamp"]
-    elif group["next_record"] and group["next_record"]["type"] == "query_start":
+    elif group["next_record"] and group["next_record"]["type"] in (
+        "query_start",
+        # Measures results are fetched in one go without a "Fetch complete" log, and
+        # the fetch can be the last query in the iteration
+        "iteration_complete",
+    ):
         success = True
         end_timestamp = group["next_record"]["timestamp"]
     else:
@@ -401,6 +468,135 @@ def format_for_otel_fetch(group):
         },
         "events": events,
     }
+
+
+def format_for_otel_iteration_start(group):
+    prefix = "iteration"
+
+    iteration_start = get_one(group["iteration_start"])
+
+    # An exception logged before the iteration's first query was raised while setting
+    # up the iteration
+    if group["exception"]:
+        success = False
+        events = [format_for_otel_exception(exc) for exc in group["exception"]]
+    else:
+        success = True
+        events = []
+
+    # The end is filled in by `wrap_measures_iterations()` when the iteration completes
+    return {
+        "name": "measures_iteration",
+        "start": iteration_start["timestamp"],
+        "end": None,
+        "attributes": {
+            f"{prefix}.success": success,
+            f"{prefix}.seq": iteration_start["iteration_seq"],
+            f"{prefix}.total_count": iteration_start["iteration_total_count"],
+            f"{prefix}.measure_group": iteration_start["measure_group"],
+            f"{prefix}.measure_group_count": iteration_start["measure_group_count"],
+            f"{prefix}.interval": iteration_start["interval"],
+            f"{prefix}.interval_count": iteration_start["interval_count"],
+            f"{prefix}.interval_start": iteration_start["interval_start"],
+            f"{prefix}.interval_end": iteration_start["interval_end"],
+        },
+        "events": events,
+    }
+
+
+def format_for_otel_iteration_complete(group):
+    """
+    Returns a record that's only used by `wrap_measures_iterations()` to complete the
+    corresponding iteration record; it's never emitted itself
+    """
+    prefix = "iteration"
+
+    iteration_complete = get_one(group["iteration_complete"])
+
+    attrs = {f"{prefix}.duration_s": iteration_complete["duration"]}
+    if group["projected_completion"]:
+        projected_completion = get_one(group["projected_completion"])
+        attrs[f"{prefix}.projected_completion"] = projected_completion[
+            "projected_completion"
+        ]
+
+    # An exception logged after an iteration completes (e.g. a `MeasuresTimeout`) was
+    # raised at the end of that iteration
+    if group["exception"]:
+        attrs[f"{prefix}.success"] = False
+        events = [format_for_otel_exception(exc) for exc in group["exception"]]
+    else:
+        events = []
+
+    return {
+        "name": "iteration_complete",
+        "end": iteration_complete["timestamp"],
+        "attributes": attrs,
+        "events": events,
+    }
+
+
+def wrap_measures_iterations(otel_records):
+    """
+    ehrQL calculates measures in iterations, each covering one interval for one group of
+    measures, and logs a line at the start and end of each. Records logged in between
+    belong to the iteration, so we buffer them until the iteration completes and then
+    emit them with a `parent_id` pointing to the iteration record. The iteration record
+    is emitted first so that consumers can create the parent span before its children.
+
+    Logs from datasets, and from measures run with older versions of ehrQL, don't
+    contain any iterations and so are unchanged.
+    """
+    current_iteration = None
+    pending = []
+    for record in otel_records:
+        if record["name"] == "measures_iteration":
+            current_iteration = record
+            pending = []
+        elif record["name"] == "iteration_complete":
+            current_iteration["end"] = record["end"]
+            current_iteration["attributes"].update(record["attributes"])
+            current_iteration["events"].extend(record["events"])
+            yield from emit_iteration_with_children(current_iteration, pending)
+            current_iteration = None
+        elif current_iteration is not None:
+            pending.append(record)
+        else:
+            yield record
+
+    if current_iteration is not None:
+        # Logs ended part way through an iteration, most likely due to an error
+        current_iteration["attributes"]["iteration.success"] = False
+        if pending:
+            current_iteration["end"] = pending[-1]["end"]
+        elif current_iteration["events"]:
+            current_iteration["end"] = current_iteration["events"][0]["timestamp"]
+        yield from emit_iteration_with_children(current_iteration, pending)
+
+
+def emit_iteration_with_children(iteration_record, children):
+    iteration_id = f"iteration.{iteration_record['attributes']['iteration.seq']}"
+    iteration_record["id"] = iteration_id
+    yield iteration_record
+
+    # Also copy the iteration identifiers onto each child so that queries can be
+    # grouped by iteration even where the consumer doesn't support nested spans
+    iteration_attrs = {
+        k: v
+        for k, v in iteration_record["attributes"].items()
+        if k
+        in (
+            "iteration.seq",
+            "iteration.measure_group",
+            "iteration.interval",
+            "iteration.interval_start",
+            "iteration.interval_end",
+        )
+    }
+    for child in children:
+        child["parent_id"] = iteration_id
+        child["attributes"].update(iteration_attrs)
+        yield child
 
 
 def format_for_otel_exception(exception):
