@@ -32,7 +32,7 @@ DISABLE_DISCLOSURE_CONTROL = "\n\nmeasures.configure_disclosure_control(enabled=
 
 @pytest.mark.parametrize("disclosure_control_enabled", [False, True])
 def test_generate_measures(
-    in_memory_sqlite_database, tmp_path, disclosure_control_enabled, call_cli
+    in_memory_sqlite_database, tmp_path, disclosure_control_enabled, call_cli, caplog
 ):
     in_memory_sqlite_database.setup(
         make_orm_models(
@@ -121,6 +121,22 @@ def test_generate_measures(
             births,2021-01-01,2021-12-31,0.0,0,1,male
             """
         )
+
+    # each initial logged query is preceded by an iteration start log and
+    # each final logged query is followed by an iteration complete log
+    start_logs_found = 0
+    completion_logs_found = 0
+    for i, record in enumerate(caplog.records):
+        if "Running query 001 / 007" in record.message:
+            start_log = caplog.records[i - 1]
+            assert "Starting iteration" in start_log.getMessage()
+            start_logs_found += 1
+        if "Finished running query 007 / 007" in record.message:
+            completion_log = caplog.records[i + 1]
+            assert "Finished iteration" in completion_log.getMessage()
+            completion_logs_found += 1
+    assert start_logs_found == 2
+    assert completion_logs_found == 2
 
 
 @pytest.mark.parametrize("disclosure_control_enabled", [False, True])
