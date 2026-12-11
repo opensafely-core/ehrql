@@ -35,7 +35,7 @@ filelock==4.3.1
     #   virtualenv
 ghp-import==2.1.0
     # via mkdocs
-hypothesis==6.170.17
+hypothesis==6.170.27
 identify==2.6.20
     # via pre-commit
 idna==3.20
@@ -151,7 +151,7 @@ sortedcontainers==2.4.0
     # via hypothesis
 sqlalchemy==2.1.9
     # via opensafely-ehrql
-sqlean-py==3.50.4.5
+sqlean-py==3.54.1.0
     # via opensafely-ehrql
 toml==0.10.2
 trino==0.340.0
