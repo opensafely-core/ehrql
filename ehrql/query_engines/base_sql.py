@@ -188,6 +188,11 @@ class BaseSQLQueryEngine(BaseQueryEngine):
                 self.grouping_id(*all_group_by_cols.values()),
             ).group_by(sqlalchemy.func.grouping_sets(*grouping_sets))
 
+        # Aggregating over an empty population still returns a single row of NULL sums
+        # if there's no GROUP BY, or (on some databases) for the empty grouping set.
+        # Exclude those so if the population is empty, we never return any rows.
+        measures_query = measures_query.having(sqlalchemy.func.count() > 0)
+
         return [measures_query._annotate({"query_type": self.QueryType.AGGREGATED})]
 
     def get_results_queries(self, dataset):
