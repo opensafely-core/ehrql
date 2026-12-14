@@ -366,11 +366,11 @@ VaccinationReference,VaccinationName,Diphtheria/Tetanus (DT)
 VaccinationReference,VaccinationName,DT + Hib
 VaccinationReference,VaccinationName,DT + Polio
 VaccinationReference,VaccinationName,DTaP
-VaccinationReference,VaccinationName,DTaP/IPV
+VaccinationReference,VaccinationName,dTaP/IPV
 VaccinationReference,VaccinationName,DTaP/IPV/Hib
 VaccinationReference,VaccinationName,DTaP/IPV/Hib/HepB
-VaccinationReference,VaccinationName,dTP
-VaccinationReference,VaccinationName,DTP + Polio
+VaccinationReference,VaccinationName,DTP
+VaccinationReference,VaccinationName,dTP + Polio
 VaccinationReference,VaccinationName,DTP + Polio + HIB
 VaccinationReference,VaccinationName,DTP polio MMR
 VaccinationReference,VaccinationName,DTP/Hib
@@ -604,7 +604,7 @@ VaccinationReference,VaccinationName,Typhoid
 VaccinationReference,VaccinationName,Typhoid - Oral
 VaccinationReference,VaccinationName,Typhoid/Paratyphoid
 VaccinationReference,VaccinationName,V419 (PR51)
-VaccinationReference,VaccinationName,VAQTA Adult
+VaccinationReference,VaccinationName,VAQTA ADULT
 VaccinationReference,VaccinationName,VAQTA Paediatric
 VaccinationReference,VaccinationName,Varicella vaccine
 VaccinationReference,VaccinationName,Varicella vaccine (live) powder and solvent for solution for injection 0.5ml vials
