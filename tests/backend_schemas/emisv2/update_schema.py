@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 
 STAGING_URL = "explorerplus.stagingemisinsights.co.uk"
-SCHEMA = "explorer_open_safely"
+SCHEMA = "explorer_opensafely"
 
 SCHEMA_DIR = Path(__file__).parent
 SCHEMA_CSV = SCHEMA_DIR / "schema.csv"
@@ -104,7 +104,7 @@ class TrinoSqlAlchemy:
 
 def get_table_columns(inspector):
     tables = inspector.get_view_names(schema=SCHEMA)
-    for table in tables:
+    for table in sorted(tables):
         table_schema = inspector.get_columns(table_name=table, schema=SCHEMA)
         yield table, table_schema
 
