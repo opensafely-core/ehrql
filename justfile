@@ -221,6 +221,7 @@ test-generative *ARGS:
         --cov=tests \
         --cov-report=html \
         --cov-report=term-missing:skip-covered \
+        --hypothesis-show-statistics \
         "$@"
     uv run python -m pytest --doctest-modules ehrql
 

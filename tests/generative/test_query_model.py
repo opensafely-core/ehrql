@@ -48,6 +48,8 @@ schema = TableSchema(
     f2=Column(float),
     s1=Column(str),
     s2=Column(str),
+    by1=Column(int),
+    by2=Column(int),
 )
 (
     patient_classes,
