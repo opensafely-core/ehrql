@@ -1,1 +1,1 @@
-https://github.com/jart/cosmopolitan/releases/download/4.0.2/cosmos-4.0.2.zip
+https://github.com/jart/cosmopolitan/releases/download/5.1.0/cosmos-5.1.0.zip
