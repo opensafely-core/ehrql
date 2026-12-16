@@ -29,7 +29,7 @@ et-xmlfile==2.0.0
     # via openpyxl
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.3.2
+filelock==4.4.0
     # via
     #   python-discovery
     #   virtualenv
@@ -38,7 +38,7 @@ ghp-import==2.1.0
 hypothesis==6.170.27
 identify==2.6.20
     # via pre-commit
-idna==3.20
+idna==3.21
     # via requests
 iniconfig==2.3.1
     # via pytest
@@ -90,7 +90,7 @@ paginate==0.5.7
     # via mkdocs-material
 pathspec==1.1.1
     # via mkdocs
-platformdirs==4.14.9
+platformdirs==4.14.10
     # via
     #   mkdocs-get-deps
     #   virtualenv
@@ -126,7 +126,7 @@ python-dateutil==4.0.0
     # via
     #   ghp-import
     #   trino
-python-discovery==1.9.9
+python-discovery==1.9.11
     # via virtualenv
 pytz==2026.6
     # via trino
@@ -170,9 +170,9 @@ urllib3==2.8.0
     # via
     #   docker
     #   requests
-virtualenv==21.15.14
+virtualenv==21.17.0
     # via pre-commit
 watchdog==7.1.1
     # via mkdocs
-zstandard==0.25.0
+zstandard==0.26.0
     # via trino
