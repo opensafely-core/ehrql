@@ -35,7 +35,7 @@ filelock==4.3.2
     #   virtualenv
 ghp-import==2.1.0
     # via mkdocs
-hypothesis==6.170.27
+hypothesis==6.170.35
 identify==2.6.20
     # via pre-commit
 idna==3.20
@@ -109,7 +109,7 @@ pygments==2.21.0
     #   pytest
 pymdown-extensions==13.1.2
     # via mkdocs-material
-pymssql==2.4.6
+pymssql==2.4.7
     # via opensafely-ehrql
 pyparsing==3.3.3
     # via pydot
@@ -149,9 +149,9 @@ requests==2.34.2
 ruff==0.15.22
 sortedcontainers==2.4.0
     # via hypothesis
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
     # via opensafely-ehrql
-sqlean-py==3.54.1.0
+sqlean-py==3.55.0
     # via opensafely-ehrql
 toml==0.10.2
 trino==0.340.0
