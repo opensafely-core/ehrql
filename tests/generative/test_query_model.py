@@ -234,9 +234,10 @@ def run_with(engine, instances, dataset):
         return engine.get_results_tables(
             dataset,
             environ={
-                # In order to exercise the temporary table code path we set the limit
+                # In order to exercise the temporary table code paths we set the limits
                 # here very low
                 "EHRQL_MAX_MULTIVALUE_PARAM_LENGTH": 3,
+                "EHRQL_MIN_MAPPING_TABLE_LENGTH": 3,
                 # Likewise for the join splitting code
                 "EHRQL_MAX_JOIN_COUNT": 3,
             },
