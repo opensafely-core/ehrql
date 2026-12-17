@@ -432,7 +432,8 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         if len(node.value) <= self.max_multivalue_param_length:
             return self.get_expr(node)
         else:
-            table = self.get_table(node.value)
+            rows = frozenset((value,) for value in node.value)
+            table = self.get_table(rows)
             return sqlalchemy.select(table.columns[0])
 
     def get_sql_in_combine_as_set(self, node):
@@ -1017,14 +1018,32 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         return self.create_inline_table(columns, node.rows)
 
     @get_table.register(frozenset)
-    def get_table_from_values(self, values):
-        assert values, "`values` should never be empty"
-        type_ = type(next(iter(values)))
-        converted_values = [self.convert_value(value) for value in values]
-        column_kwargs = self.column_kwargs_for_type(type_, values=converted_values)
-        column = sqlalchemy.Column("value", **column_kwargs)
-        rows = [(value,) for value in converted_values]
-        return self.create_inline_table([column], rows)
+    def get_table_from_rows(self, rows):
+        assert rows, "`rows` should never be empty"
+
+        first_row = next(iter(rows))
+        column_count = len(first_row)
+        column_types = [type(value) for value in first_row]
+
+        converted_rows = [[self.convert_value(value) for value in row] for row in rows]
+
+        values_by_column = [[] for _ in range(column_count)]
+        for row in converted_rows:
+            assert len(row) == column_count, "Rows must have the same length"
+            for i, value in enumerate(row):
+                values_by_column[i].append(value)
+
+        columns = [
+            sqlalchemy.Column(
+                f"col_{i}",
+                **self.column_kwargs_for_type(column_type, values=column_values),
+            )
+            for i, (column_type, column_values) in enumerate(
+                zip(column_types, values_by_column)
+            )
+        ]
+
+        return self.create_inline_table(columns, converted_rows)
 
     def create_inline_table(self, columns, rows):
         table_name = f"inline_data_{self.get_next_id()}"
