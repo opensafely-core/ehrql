@@ -1,3 +1,4 @@
+from ehrql.codes import BaseCode
 from ehrql.query_language import (
     EventFrame,
     PatientFrame,
@@ -10,6 +11,7 @@ from ehrql.query_model.table_schema import Constraint
 
 
 __all__ = [
+    "BaseCode",
     "Constraint",
     "EventFrame",
     "PatientFrame",
