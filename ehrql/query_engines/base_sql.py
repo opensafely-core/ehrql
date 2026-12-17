@@ -47,6 +47,7 @@ from ehrql.utils.functools_utils import singledispatchmethod_with_cache
 from ehrql.utils.itertools_utils import iter_flatten
 from ehrql.utils.sequence_utils import ordered_set
 from ehrql.utils.sqlalchemy_query_utils import (
+    CorrelatedScalarSelect,
     GeneratedTable,
     InsertMany,
     add_comment_to_query,
@@ -86,6 +87,12 @@ class BaseSQLQueryEngine(BaseQueryEngine):
     # temporary tables for these kinds of query but that seems a bit unncessary for
     # small lists.
     max_multivalue_param_length = 32
+    # Where we have a mapping of one set of fixed values to another (say clinical codes
+    # to categories) we have choice whether to use a CASE expression or break the
+    # mapping into a temporary table. The former is faster for small mappings and the
+    # latter for large. This cutoff was chosen after some back-and-forth with an LLM. It
+    # doesn't have to be perfect and anything between 10 and 50 is probably reasonable.
+    min_mapping_table_length = 20
     # Attempt to split results queries which join across more than this number of tables
     # into multiple smaller joins of no more than this size. On MSSQL at least, this
     # seems to result in a massive performance improvement in some cases. The current
@@ -116,6 +123,11 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         self.max_multivalue_param_length = int(
             self.environ.get(
                 "EHRQL_MAX_MULTIVALUE_PARAM_LENGTH", self.max_multivalue_param_length
+            )
+        )
+        self.min_mapping_table_length = int(
+            self.environ.get(
+                "EHRQL_MIN_MAPPING_TABLE_LENGTH", self.min_mapping_table_length
             )
         )
         self.max_join_count = int(
@@ -765,6 +777,17 @@ class BaseSQLQueryEngine(BaseQueryEngine):
 
     @get_sql.register(FixedValueMap)
     def get_sql_fixed_value_map(self, node):
+        # We can't currently handle explicit NULLs using the subquery approach.
+        # Fortunately these don't tend to occur in very large mappings so it shouldn't
+        # be too much of a problem in practice.
+        if len(node.mapping) < self.min_mapping_table_length or any(
+            value is None for value in node.mapping.values()
+        ):
+            return self.get_sql_fixed_value_map_with_case(node)
+        else:
+            return self.get_sql_fixed_value_map_with_subquery(node)
+
+    def get_sql_fixed_value_map_with_case(self, node):
         source = self.get_expr(node.source)
         mapping = {
             self.get_expr(key): self.get_expr(value)
@@ -772,6 +795,23 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         }
         default = self.get_expr(node.default)
         return sqlalchemy.case(mapping, value=source, else_=default)
+
+    def get_sql_fixed_value_map_with_subquery(self, node):
+        rows = frozenset(
+            (key.value, value.value) for key, value in node.mapping.items()
+        )
+        mapping_table = self.get_table(rows)
+        source = self.get_expr(node.source)
+        lookup_query = CorrelatedScalarSelect(
+            sqlalchemy.select(mapping_table.c[1])
+            .where(mapping_table.c[0] == source)
+            .correlate(*source._from_objects)
+        )
+        if node.default is not None:
+            lookup_query = sqlalchemy.func.coalesce(
+                lookup_query, self.get_expr(node.default)
+            )
+        return lookup_query
 
     @get_sql.register(Coalesce)
     def get_sql_coalesce(self, node):
