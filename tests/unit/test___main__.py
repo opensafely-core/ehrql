@@ -461,7 +461,7 @@ class BadBackend:
     # This backend has a `get_table_definition` so `backend_from_id` accepts it, but
     # doesn't extend BaseBackend, so lacks `run_admin_command` which is required for
     # backend-admin tasks
-    def get_table_definition(self):
+    def modify_dataset(self):
         raise NotImplementedError()
 
 
