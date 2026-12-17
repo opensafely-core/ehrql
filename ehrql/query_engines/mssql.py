@@ -176,7 +176,7 @@ class MSSQLQueryEngine(BaseSQLQueryEngine):
             sqlalchemy.schema.CreateTable(table),
             InsertMany(table, rows),
             sqlalchemy.schema.CreateIndex(
-                sqlalchemy.Index(None, table.c[0], mssql_clustered=True)
+                sqlalchemy.Index(None, table.c[0], unique=True, mssql_clustered=True)
             ),
         ]
         return table

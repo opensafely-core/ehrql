@@ -1057,7 +1057,9 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         table.setup_queries = [
             sqlalchemy.schema.CreateTable(table),
             InsertMany(table, rows),
-            sqlalchemy.schema.CreateIndex(sqlalchemy.Index(None, table.c[0])),
+            sqlalchemy.schema.CreateIndex(
+                sqlalchemy.Index(None, table.c[0], unique=True)
+            ),
         ]
         return table
 
