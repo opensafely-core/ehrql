@@ -13,15 +13,15 @@ license = "GPL-3.0-or-later"
 requires-python = ">=3.14"
 dependencies = [
   "pyarrow<=26.0.1",
-  "sqlalchemy<=2.1.9",
+  "sqlalchemy<=2.1.10",
   # Database driver for MS-SQL
-  "pymssql<=2.4.6",
+  "pymssql<=2.4.7",
   # Trino python client and database driver
   "trino<=0.340.0",
   # Gives us isolation from the system version of SQLite and means we don't
   # need to worry about e.g. some versions of SQLite missing the `FLOOR`
   # function.
-  "sqlean.py<=3.54.1.0",
+  "sqlean.py<=3.55.0",
   # For graphing query graphs
   "networkx<=3.7",
   "pydot<=4.0.1",
@@ -138,7 +138,7 @@ required-version = ">=0.13"
 [dependency-groups]
 dev = [
   "docker<=7.2.0",
-  "hypothesis<=6.170.27",
+  "hypothesis<=6.170.35",
   "openpyxl>=3.1.5,<=3.1.5",
   "pre-commit<=4.7.0",
   "pyright[nodejs]<=1.1.414",
