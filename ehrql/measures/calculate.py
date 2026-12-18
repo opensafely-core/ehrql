@@ -1,4 +1,5 @@
 import datetime
+import logging
 import operator
 import time
 from collections import defaultdict
@@ -20,6 +21,9 @@ from ehrql.utils.math_utils import get_grouping_level_as_int
 from ehrql.utils.sequence_utils import ordered_set
 
 
+logger = logging.getLogger(__name__)
+
+
 def get_measure_results(query_engine, measures, timeout=259200.0):
     # Group measures by denominator and intervals as we'll handle them together
     grouped = defaultdict(list)
@@ -29,31 +33,41 @@ def get_measure_results(query_engine, measures, timeout=259200.0):
     all_group_by_columns = get_all_group_by_columns(measures).keys()
 
     measure_timer = MeasureTimer.from_grouped(timeout, grouped)
-    for measure_group in grouped.values():
+    logger.info(
+        "Calculating measures: %i measure group(s); %i total iterations",
+        len(grouped),
+        measure_timer.num_iterations,
+    )
+    for measure_group_id, measure_group in enumerate(grouped.values(), start=1):
         calculator = MeasureCalculator(measure_group)
-        results = calculator.get_results(query_engine)
-        for measure, interval, numerator, denominator, group_dict in results:
-            # Given the way results are constructed we should never get a zero-valued or
-            # NULL denominator: we should just get no results at all for that measure
-            # row
-            assert denominator, (
-                f"{denominator!r} denominator in {measure.name} at {interval}"
+        num_intervals = len(calculator.intervals)
+        for interval_id, interval in enumerate(calculator.intervals, start=1):
+            measure_timer.start_iteration(
+                measure_group_id, interval_id, num_intervals, interval
             )
-            if numerator is None:
-                numerator = 0
-            ratio = numerator / denominator
-            yield (
-                measure.name,
-                interval[0],
-                interval[1],
-                ratio,
-                numerator,
-                denominator,
-                # Return a column for every group used across all measures, even if this
-                # particular measure doesn't use that group
-                *(group_dict.get(name) for name in all_group_by_columns),
-            )
-            measure_timer.check_timeout(interval)
+            results = calculator.get_results_for_interval(query_engine, interval)
+            for measure, numerator, denominator, group_dict in results:
+                # Given the way results are constructed we should never get a zero-valued or
+                # NULL denominator: we should just get no results at all for that measure
+                # row
+                assert denominator, (
+                    f"{denominator!r} denominator in {measure.name} at {interval}"
+                )
+                if numerator is None:
+                    numerator = 0
+                ratio = numerator / denominator
+                yield (
+                    measure.name,
+                    interval[0],
+                    interval[1],
+                    ratio,
+                    numerator,
+                    denominator,
+                    # Return a column for every group used across all measures, even if this
+                    # particular measure doesn't use that group
+                    *(group_dict.get(name) for name in all_group_by_columns),
+                )
+            measure_timer.end_iteration()
 
 
 def get_measure_queries(query_engine, measures):
@@ -122,33 +136,80 @@ def get_table_specs_for_measures(measures):
 
 
 class MeasureTimer:
-    def __init__(self, timeout, num_iterations):
+    def __init__(self, timeout, num_iterations, num_measure_groups):
         self.timeout = timeout
         self.num_iterations = num_iterations
-        self.previous_interval = None
-        self.counter = 0
+        self.num_measure_groups = num_measure_groups
+        self.iteration_times = []
 
     @classmethod
     def from_grouped(cls, timeout, grouped):
         num_iterations = sum([len(intervals) for denominator, intervals in grouped])
-        timer = MeasureTimer(timeout, num_iterations)
+        timer = MeasureTimer(timeout, num_iterations, len(grouped))
         timer.start()
         return timer
+
+    @property
+    def completed_iterations(self):
+        return len(self.iteration_times)
 
     def start(self):
         self.start_time = time.time()
 
-    def check_timeout(self, interval):
-        if interval != self.previous_interval:
-            self.counter += 1
-            self.previous_interval = interval
-            if self.counter >= 12:
-                self.elapsed_time = time.time() - self.start_time
-                projected_time = self.elapsed_time / self.counter * self.num_iterations
-                if projected_time > self.timeout:
-                    raise MeasuresTimeout(
-                        f"Generating measures exceeded {self.timeout}s time limit."
-                    )
+    def start_iteration(self, measure_group_id, interval_id, num_intervals, interval):
+        self.current_iteration_start_time = time.time()
+        # Each iteration calculates the measures in one group for one of its intervals
+        self.current_iteration_description = (
+            f"iteration {len(self.iteration_times) + 1} / {self.num_iterations}; "
+            f"group {measure_group_id} / {self.num_measure_groups}; "
+            f"interval {interval_id} / {num_intervals}; "
+            f"start {interval[0]}; end {interval[1]}"
+        )
+        logger.info(
+            "Starting %s",
+            self.current_iteration_description,
+        )
+
+    def end_iteration(self):
+        now = time.time()
+        iteration_time = now - self.current_iteration_start_time
+        self.iteration_times.append(iteration_time)
+        logger.info(
+            "Finished %s; total time %.1fs",
+            self.current_iteration_description,
+            iteration_time,
+        )
+
+        # No need to check timeout if we're done
+        if self.completed_iterations == self.num_iterations:
+            return
+
+        elapsed_time = now - self.start_time
+        projected_time = (
+            elapsed_time / self.completed_iterations
+        ) * self.num_iterations
+        projected_completion_at = datetime.datetime.fromtimestamp(
+            self.start_time + projected_time, tz=datetime.UTC
+        )
+        # This will be the last log before the next iteration, so add linebreaks to
+        # help make the log files more readable
+        logger.info(
+            "Projected completion: %s\n\n",
+            projected_completion_at.isoformat(timespec="seconds"),
+        )
+
+        self.check_timeout(projected_time)
+
+    def check_timeout(self, projected_time):
+        completed_iterations = self.completed_iterations
+        if completed_iterations >= 12 and projected_time > self.timeout:
+            raise MeasuresTimeout(
+                f"Generating measures exceeded {self.timeout}s time limit. "
+                f"{completed_iterations} / {self.num_iterations} iterations run; "
+                f"max {max(self.iteration_times)}s; "
+                f"min {min(self.iteration_times)}s; "
+                f"mean {sum(self.iteration_times) / completed_iterations:.1f}s"
+            )
 
 
 @dataclass
@@ -196,14 +257,6 @@ class MeasureCalculator:
             measures=grouped_sum,
         )
 
-    def get_results(self, query_engine):
-        for interval in self.intervals:
-            results = self.get_results_for_interval(query_engine, interval)
-
-            for measure, numerator, denominator, *groups in results:
-                group_dict = dict(zip(self.all_groups, groups))
-                yield measure, interval, numerator, denominator, group_dict
-
     def get_results_for_interval(self, query_engine, interval):
         # Build the query for this interval by replacing the interval start/end
         # placeholders with actual dates
@@ -232,12 +285,9 @@ class MeasureCalculator:
                         continue
                     # Extract the numerator for this measure
                     numerator = row[fetcher.numerator_index]
-                    yield (
-                        fetcher.measure,
-                        numerator,
-                        denominator,
-                        *row[(len(row) - groups_count) :],
-                    )
+                    groups = row[(len(row) - groups_count) :]
+                    group_dict = dict(zip(self.all_groups, groups))
+                    yield (fetcher.measure, numerator, denominator, group_dict)
 
     def add_measure(self, measure):
         # Record denominator and intervals from first measure
