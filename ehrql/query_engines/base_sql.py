@@ -808,17 +808,19 @@ class BaseSQLQueryEngine(BaseQueryEngine):
             .correlate(*source._from_objects)
         )
         if node.default is not None:
-            lookup_query = sqlalchemy.func.coalesce(
-                lookup_query, self.get_expr(node.default)
-            )
+            lookup_query = self.coalesce(lookup_query, self.get_expr(node.default))
         return lookup_query
 
     @get_sql.register(Coalesce)
     def get_sql_coalesce(self, node):
-        sources = [self.get_expr(s) for s in node.sources]
-        # The query transform code should never give us these
-        assert len(sources) > 1, "COALESCE requires more than one argument"
-        return sqlalchemy.func.coalesce(*sources)
+        # The query transform code which constructs Coalesce nodes should ensure that
+        # there is always more than one argument
+        return self.coalesce(*[self.get_expr(s) for s in node.sources])
+
+    def coalesce(self, value_1, value_2, *other_values):
+        # Not all databases support the pointless single-argument coalesce and we want
+        # to make it impossible to ever construct these
+        return sqlalchemy.func.coalesce(value_1, value_2, *other_values)
 
     @get_sql.register(AggregateByPatient.Sum)
     def get_sql_sum(self, node):
@@ -841,7 +843,7 @@ class BaseSQLQueryEngine(BaseQueryEngine):
 
     @get_sql.register(AggregateByPatient.CountDistinct)
     def get_sql_count_distinct(self, node):
-        return sqlalchemy.func.coalesce(
+        return self.coalesce(
             self.aggregate_series_by_patient(node.source, self.count_distinct),
             0,
         )
@@ -872,7 +874,7 @@ class BaseSQLQueryEngine(BaseQueryEngine):
             | subquery.c.date_delta_days.is_(None)
         )
         # Count the number of threshold-exceeding rows for each patient
-        return sqlalchemy.func.coalesce(
+        return self.coalesce(
             self.apply_sql_aggregation(outer_query, sqlalchemy.func.count("*")),
             0,
         )
@@ -901,7 +903,7 @@ class BaseSQLQueryEngine(BaseQueryEngine):
         if has_many_rows_per_patient(node.source):
             query = self.get_select_query_for_node_domain(node.source)
             count = self.apply_sql_aggregation(query, sqlalchemy.func.count("*"))
-            return sqlalchemy.func.coalesce(count, 0)
+            return self.coalesce(count, 0)
         else:
             table = self.get_table(node.source)
             has_row = table.c.patient_id.is_not(None)
