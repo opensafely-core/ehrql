@@ -5,6 +5,7 @@ from sqlalchemy.engine.default import DefaultDialect
 from sqlalchemy.sql.visitors import iterate
 
 from ehrql.utils.sqlalchemy_query_utils import (
+    CorrelatedScalarSelect,
     CreateTableAs,
     GeneratedTable,
     InsertMany,
@@ -356,6 +357,33 @@ def test_create_table_as_can_be_iterated():
     # Check that the original elements show up when iterated
     assert any(e is table for e in iterate(create_table))
     assert any(e is query for e in iterate(create_table))
+
+
+def test_correlated_scalar_select_compiles_with_outer_table():
+    main_table = sqlalchemy.table(
+        "main_table",
+        sqlalchemy.column("i"),
+    )
+    lookup = sqlalchemy.table(
+        "lookup",
+        sqlalchemy.column("key"),
+        sqlalchemy.column("value"),
+    )
+    lookup_query = (
+        sqlalchemy.select(lookup.c.value)
+        .where(main_table.c.i == lookup.c.key)
+        .correlate(main_table)
+    )
+    scalar = CorrelatedScalarSelect(lookup_query)
+    query = sqlalchemy.select(scalar.label("mapped_value"))
+
+    sql = clause_as_str(query, DefaultDialect())
+    assert sql == (
+        "SELECT (SELECT lookup.value \n"
+        "FROM lookup \n"
+        "WHERE main_table.i = lookup.key) AS mapped_value \n"
+        "FROM main_table"
+    )
 
 
 def test_add_comment_to_query():

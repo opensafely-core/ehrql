@@ -25,6 +25,7 @@ class patients(PatientFrame):
     date_of_birth = Series(date)
     sex = Series(str)
     i = Series(int)
+    code = Series(str)
 
 
 @table
@@ -855,6 +856,53 @@ def test_remove_redundant_order_clauses(engine):
     # Check that we only reference each column once
     assert partition_clause.count("col_a") == 1
     assert partition_clause.count("col_b") == 1
+
+
+# Different paths are taken when there are explict NULLs in the mapping, and when the
+# default value is non-NULL so we exercise all of these
+@pytest.mark.parametrize("extra_category", [3, None])
+@pytest.mark.parametrize("default", [9, None])
+def test_fixed_value_mapping_with_subquery(engine, default, extra_category):
+    # We exercise the fixed_value_map_with_subquery code by setting the limit to 1 so we
+    # always use the subquery approach rather than a CASE expression
+    environ = {"EHRQL_MIN_MAPPING_TABLE_LENGTH": 1}
+
+    engine.populate(
+        {
+            patients: [
+                {"patient_id": 1, "code": "abc"},
+                {"patient_id": 2, "code": "ghi"},
+                {"patient_id": 3, "code": "jkl"},
+                {"patient_id": 4, "code": "def"},
+                {"patient_id": 5, "code": "zzz"},
+                {"patient_id": 6, "code": "xxx"},
+            ]
+        }
+    )
+
+    dataset = create_dataset()
+    dataset.define_population(patients.exists_for_patient())
+    dataset.category = patients.code.map_values(
+        {
+            "abc": 1,
+            "def": 2,
+            "ghi": 1,
+            "jkl": 2,
+            "zzz": extra_category,
+        },
+        default=default,
+    )
+
+    results = engine.extract(dataset, environ=environ)
+
+    assert results == [
+        {"patient_id": 1, "category": 1},
+        {"patient_id": 2, "category": 1},
+        {"patient_id": 3, "category": 2},
+        {"patient_id": 4, "category": 2},
+        {"patient_id": 5, "category": extra_category},
+        {"patient_id": 6, "category": default},
+    ]
 
 
 def build_dataset(*, population, variables=None, events=None):

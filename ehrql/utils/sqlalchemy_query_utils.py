@@ -369,3 +369,27 @@ def visit_create_table_as(element, compiler, **kw):
         compiler.process(element.table, asfrom=True, **kw),
         compiler.process(element.selectable, asfrom=True, **kw),
     )
+
+
+class CorrelatedScalarSelect(sqlalchemy.ScalarSelect):
+    """
+    Variant on ScalarSelect which propagates any correlated tables up to
+    the parent SELECT (as opposed to always returning an empty list).
+
+    The way we construct queries in ehrQL is in some sense backwards, compared with
+    typical users of SQLAlchemy: we build individual components of the query in
+    isolation and then rely on SQLAlchemy's introspection facilities to stitch these
+    together into a complete SELECT query, as opposed to knowing in advance the
+    structure of the query we want to build.
+
+    Doing this relies on being able to infer from an expression like
+    `some_function(source_expr)` what tables are referenced in `source_epxr`. In our
+    usage, ScalarSelect is semantically a function and so we want it to pass through its
+    list of tables (or "from" objects).
+    """
+
+    inherit_cache = True
+
+    @property
+    def _from_objects(self):
+        return list(self.element._correlate)
