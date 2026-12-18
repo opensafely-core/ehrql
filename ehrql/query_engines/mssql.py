@@ -24,6 +24,24 @@ log = logging.getLogger()
 class MSSQLQueryEngine(BaseSQLQueryEngine):
     sqlalchemy_dialect = MSSQLDialect
 
+    def coalesce(self, value_1, value_2, *other_values):
+        # MSSQL's COALESCE expression is internally rewritten to a CASE expression with
+        # the consequence that its arguments can get evaluated multiple times. The
+        # ISNULL function does not have this problem, although it is limited to two
+        # arguments meaning that we need nested calls to handle more than this. There
+        # are some other subtle behavioural differences to do with the inferred type of
+        # the expression and its nullability which we don't care about because we track
+        # types and nullability ourselves and never construct the kind of expressions
+        # where this would make a difference.
+        #
+        # So, we're better off using ISNULL instead of COALESCE for null-handling
+        # generally in MSSQL. More details here:
+        # https://learn.microsoft.com/en-us/sql/t-sql/language-elements/coalesce-transact-sql?view=sql-server-ver17#compare-coalesce-and-isnull
+        expr = value_1
+        for other_value in [value_2, *other_values]:
+            expr = SQLFunction("ISNULL", expr, other_value, type_=expr.type)
+        return expr
+
     # Use a CTE as the source for the aggregate query rather than a
     # subquery in order to avoid the "Cannot perform an aggregate function
     # on an expression containing an aggregate or a subquery" error
