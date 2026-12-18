@@ -54,6 +54,11 @@ def get_all_tables():
         0.5,
         "foo",
         datetime.date(2023, 10, 2),
+        b"\xab\xcd\xef",
+        # Representative examples of custom types
+        BinaryId128(b"\x01" * 16),
+        SNOMEDCTCode("123456"),
+        ICD10MultiCodeString("||A123 ,B456 ||C789"),
         # Container types
         (1, 2, 3),
         frozenset([1, 2, 3]),
@@ -63,7 +68,7 @@ def get_all_tables():
         # Types
         int,
         datetime.date,
-        # Representative examples of custom types
+        # Representative examples of custom Types
         BinaryId128,
         SNOMEDCTCode,
         ICD10MultiCodeString,

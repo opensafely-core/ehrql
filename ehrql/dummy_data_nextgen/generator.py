@@ -562,6 +562,14 @@ class DummyPatientGenerator:
                             )
                             for _ in range(self.population_size * 10)
                         ]
+                elif column_info.type is bytes:
+                    # Default length of 4 is arbitrarily chosen
+                    length = getattr(column_info.original_type, "length", 4)
+                    base_values = [
+                        self.rnd.randbytes(length)
+                        for _ in range(self.population_size * 10)
+                    ]
+                    exhaustive = False
                 else:
                     assert False
 
