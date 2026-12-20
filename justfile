@@ -214,7 +214,7 @@ test-generative *ARGS:
     set -euo pipefail
 
     GENTEST_DERANDOMIZE=t \
-    GENTEST_EXAMPLES=${GENTEST_EXAMPLES:-100} \
+    GENTEST_EXAMPLES=${GENTEST_EXAMPLES:-120} \
     GENTEST_CHECK_IGNORED_ERRORS=t \
       uv run python -m pytest \
         --cov=ehrql \
