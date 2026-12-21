@@ -213,8 +213,11 @@ test-generative *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    # We pick a number around 100 for GENTEST_EXAMPLES for a reasonably short CI runtime;
+    # currently GENTEST_EXAMPLES=120 happens to run quicker than GENTEST_EXAMPLES=100
+    # because the set of examples happens to contain more short-running ones.
     GENTEST_DERANDOMIZE=t \
-    GENTEST_EXAMPLES=${GENTEST_EXAMPLES:-100} \
+    GENTEST_EXAMPLES=${GENTEST_EXAMPLES:-120} \
     GENTEST_CHECK_IGNORED_ERRORS=t \
       uv run python -m pytest \
         --cov=ehrql \
