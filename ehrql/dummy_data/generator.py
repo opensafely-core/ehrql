@@ -271,6 +271,10 @@ class DummyPatientGenerator:
             return "".join(
                 self.rnd.choice(CHARS) for _ in range(self.rnd.randrange(16))
             )
+        elif column_info.type is bytes:
+            # Default length of 4 is arbitrarily chosen
+            length = getattr(column_info.original_type, "length", 4)
+            return self.rnd.randbytes(length)
         elif column_info.type is date:
             # Use an exponential distribution to preferentially generate recent events
             # (mean of one year ago). This works OK for the our immediate purposes but

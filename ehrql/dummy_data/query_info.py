@@ -26,6 +26,7 @@ class ColumnInfo:
     name: str
     type: type  # NOQA: A003
     constraints: tuple = ()
+    original_type: None | type = None
     _values_used: set = dataclasses.field(default_factory=set)
 
     @classmethod
@@ -33,10 +34,17 @@ class ColumnInfo:
         type_ = column.type_
         if hasattr(type_, "_primitive_type"):
             type_ = type_._primitive_type()
-        return cls(name, type_, constraints=tuple(column.constraints))
+        return cls(
+            name,
+            type_,
+            original_type=column.type_,
+            constraints=tuple(column.constraints),
+        )
 
     def __post_init__(self):
         self._constraints_by_type = {type(c): c for c in self.constraints}
+        if self.original_type is None:
+            self.original_type = self.type
 
     def record_value(self, value):
         if hasattr(value, "_to_primitive_type"):
