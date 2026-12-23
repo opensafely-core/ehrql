@@ -30,7 +30,7 @@
 #
 # hadolint ignore=DL3007
 # Initial ehrQL layer with just system dependencies installed.
-FROM ghcr.io/opensafely-core/base-action:24.04@sha256:84e3fa6fab59ea5b723729c0847968a8cedbdbe9124f8423b220d32c8791cea9 AS base-python
+FROM ghcr.io/opensafely-core/base-action:24.04@sha256:241c6f8ea3abd358399328232d7a473f3f102517015ed171cdc9b41821b70c4f AS base-python
 
 # we are going to use an apt cache on the host, so disable the default debian
 # docker clean up that deletes that cache on every apt install
@@ -83,7 +83,7 @@ ENV UV_PROJECT_ENVIRONMENT="/opt/venv"
 # See: https://github.com/moby/buildkit/issues/2412 for more infor
 #
 #
-FROM ghcr.io/astral-sh/uv:0.13@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv-cli
+FROM ghcr.io/astral-sh/uv:0.13@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv-cli
 
 ##################################################
 #
