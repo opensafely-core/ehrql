@@ -35,7 +35,7 @@ filelock==4.4.0
     #   virtualenv
 ghp-import==2.1.0
     # via mkdocs
-hypothesis==6.170.35
+hypothesis==6.175.0
 identify==2.6.20
     # via pre-commit
 idna==3.21
@@ -46,7 +46,7 @@ jinja2==3.1.6
     # via
     #   mkdocs
     #   mkdocs-material
-lz4==4.4.5
+lz4==4.4.5 ; platform_python_implementation != 'PyPy'
     # via trino
 markdown==3.11.4
     # via
@@ -79,8 +79,6 @@ nodejs-wheel-binaries==24.19.0
 numpy==2.5.5
     # via opensafely-ehrql
 openpyxl==3.1.5
-orjson==3.13.0 ; platform_python_implementation != 'PyPy'
-    # via trino
 packaging==26.4
     # via
     #   mkdocs
@@ -98,6 +96,7 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
+    #   pytest-xdist
 pre-commit==4.7.0
 pyarrow==26.0.1
     # via opensafely-ehrql
@@ -109,7 +108,7 @@ pygments==2.21.0
     #   pytest
 pymdown-extensions==13.1.2
     # via mkdocs-material
-pymssql==2.4.7
+pymssql==2.4.8
     # via opensafely-ehrql
 pyparsing==3.3.3
     # via pydot
@@ -121,7 +120,7 @@ pytest==9.1.1
     #   pytest-xdist
 pytest-cov==7.1.0
 pytest-mock==3.17.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 python-dateutil==4.0.0
     # via
     #   ghp-import
@@ -154,7 +153,7 @@ sqlalchemy==2.1.10
 sqlean-py==3.55.0
     # via opensafely-ehrql
 toml==0.10.2
-trino==0.340.0
+trino==0.341.0
     # via opensafely-ehrql
 typing-extensions==4.16.0
     # via
