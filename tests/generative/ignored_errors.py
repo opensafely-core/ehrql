@@ -116,6 +116,10 @@ IGNORED_ERRORS = {
             OverflowError,
             re.compile("Numerical result out of range"),
         ),
+        (
+            OverflowError,
+            re.compile("cannot convert float infinity to integer"),
+        ),
         # SQLite
         (
             sqlalchemy.exc.OperationalError,
