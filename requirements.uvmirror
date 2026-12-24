@@ -3,7 +3,7 @@
 -e .
 babel==2.19.0
     # via mkdocs-material
-backrefs==8.3.1
+backrefs==8.3.2
     # via mkdocs-material
 certifi==2026.11.20
     # via
@@ -22,14 +22,14 @@ colorama==0.4.6
     #   pytest
 coverage==7.18.0
     # via pytest-cov
-distlib==0.4.4
+distlib==0.4.5
     # via virtualenv
 docker==7.2.0
 et-xmlfile==2.0.0
     # via openpyxl
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.4.0
+filelock==4.6.1
     # via
     #   python-discovery
     #   virtualenv
@@ -38,7 +38,7 @@ ghp-import==2.1.0
 hypothesis==6.175.0
 identify==2.6.20
     # via pre-commit
-idna==3.21
+idna==3.22
     # via requests
 iniconfig==2.3.1
     # via pytest
@@ -88,7 +88,7 @@ paginate==0.5.7
     # via mkdocs-material
 pathspec==1.1.1
     # via mkdocs
-platformdirs==4.14.10
+platformdirs==4.15.1
     # via
     #   mkdocs-get-deps
     #   virtualenv
@@ -106,11 +106,11 @@ pygments==2.21.0
     # via
     #   mkdocs-material
     #   pytest
-pymdown-extensions==13.1.2
+pymdown-extensions==14.0
     # via mkdocs-material
 pymssql==2.4.8
     # via opensafely-ehrql
-pyparsing==3.3.3
+pyparsing==3.3.4
     # via pydot
 pyright==1.1.414
 pytest==9.1.1
@@ -125,13 +125,13 @@ python-dateutil==4.0.0
     # via
     #   ghp-import
     #   trino
-python-discovery==1.9.11
+python-discovery==1.9.14
     # via virtualenv
 pytz==2026.6
     # via trino
 pywin32==312 ; sys_platform == 'win32'
     # via docker
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   mkdocs
     #   mkdocs-get-deps
@@ -165,11 +165,11 @@ tzdata==2026.6
     #   tzlocal
 tzlocal==5.4.5
     # via trino
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   docker
     #   requests
-virtualenv==21.17.0
+virtualenv==21.18.1
     # via pre-commit
 watchdog==7.1.1
     # via mkdocs
