@@ -30,7 +30,7 @@
 #
 # hadolint ignore=DL3007
 # Initial ehrQL layer with just system dependencies installed.
-FROM ghcr.io/opensafely-core/base-action:24.04@sha256:241c6f8ea3abd358399328232d7a473f3f102517015ed171cdc9b41821b70c4f AS base-python
+FROM ghcr.io/opensafely-core/base-action:24.04@sha256:e536de37b402644ae4f1b3893dca2aca634eebfc25314fa990957829b7b1c49a AS base-python
 
 # we are going to use an apt cache on the host, so disable the default debian
 # docker clean up that deletes that cache on every apt install
